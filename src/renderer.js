@@ -13,7 +13,9 @@ export function turnMatrix(yaw, pitch) {
 
 export function createRenderer(canvas, { cat, label }) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-  if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('This browser cannot draw the bottle');
+  if (!gl) throw new Error('WebGL2 is off');
+  // Either of these lets us add frames together with more detail than a normal picture holds.
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('This graphics card cannot store light');
   gl.getExtension('OES_texture_float_linear');
 
   function program(source) {
@@ -26,7 +28,9 @@ export function createRenderer(canvas, { cat, label }) {
     }
     gl.linkProgram(made);
     if (!gl.getProgramParameter(made, gl.LINK_STATUS)) {
-      throw new Error(gl.getAttachedShaders(made).map((s) => gl.getShaderInfoLog(s)).join('\n') || gl.getProgramInfoLog(made));
+      if (gl.isContextLost()) throw new Error('The graphics card stopped while getting ready');
+      const log = [...(gl.getAttachedShaders(made) ?? []).map((s) => gl.getShaderInfoLog(s)), gl.getProgramInfoLog(made)];
+      throw new Error(`The graphics card refused the code: ${log.filter(Boolean).join(' ').trim().slice(0, 300)}`);
     }
     const places = {};
     return { made, at: (name) => (places[name] ??= gl.getUniformLocation(made, name)) };
