@@ -43,6 +43,7 @@ node --test
 - `src/optics.js`: the rules for bending and bouncing light, in plain JavaScript, with tests
 - `src/shader.js`: the bottle, the studio and the light, run for every pixel on the graphics card
 - `src/renderer.js`: sets up the graphics card and adds frames together
+- `src/simple.js`: ready-made pictures, for devices that can't draw the glass live
 - `src/app.js`: tilting, spinning, swinging perfume and the buttons
 
 Built with help from AI. The font is [Bodoni Moda](https://github.com/indestructible-type/Bodoni), under the [Open Font License](fonts/LICENSE).
