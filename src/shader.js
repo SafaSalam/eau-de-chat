@@ -40,13 +40,17 @@ float metal(vec3 p) {
 }
 float surface(vec3 p) { return dot(p, up) - FULL; }   // the perfume stays level when the bottle tilts
 
+float distanceTo(int which, vec3 p) { return which == 0 ? outside(p) : which == 1 ? hollow(p) : metal(p); }
+
+// Which way a surface faces, found by checking four points around it.
 vec3 facing(int which, vec3 p) {
-  const vec2 e = vec2(.0008, 0);
-  #define SLOPE(f) normalize(vec3(f(p + e.xyy) - f(p - e.xyy), f(p + e.yxy) - f(p - e.yxy), f(p + e.yyx) - f(p - e.yyx)))
-  if (which == 0) return SLOPE(outside);
-  if (which == 1) return SLOPE(hollow);
   if (which == 2) return up;
-  return SLOPE(metal);
+  vec3 n = vec3(0);
+  for (int i = 0; i < 4; i++) {
+    vec3 e = vec3(i == 0 || i == 3 ? 1 : -1, i >= 2 ? 1 : -1, i == 1 || i == 3 ? 1 : -1);
+    n += e * distanceTo(which, p + e * .0006);
+  }
+  return normalize(n);
 }
 
 // 0 air, 1 glass, 2 perfume
@@ -130,142 +134,155 @@ vec3 room(vec3 p, vec3 d, float hue) {
 
 float mirrorAmount(float c, float from, float to) { float r = (from - to) / (from + to); r *= r; return r + (1. - r) * pow(1. - clamp(c, 0., 1.), 5.); }
 
-vec3 gold(vec3 p, vec3 d, vec3 n, float hue) {
-  float edge = pow(1. - max(0., dot(n, -d)), 5.);
-  vec3 shine = (room(p, reflect(d, n), hue) + .07) * mix(vec3(1., .66, .27), vec3(1), edge);
-  vec3 w = turn * n;
-  vec3 plain = vec3(.62, .36, .2) * (.25 + .75 * max(0., dot(w, normalize(vec3(-.5, .7, .6)))));
-  return mix(plain, shine, stage.x);
-}
-
 bool onPhoto(vec3 p) { return abs(p.x) < .7 && p.y > -.38 && p.y < .56; }
-vec3 photo(vec3 p) { vec2 u = vec2((p.x / .735 + 1.) * .5, (p.y + .40) / .98); return pow(texture(cat, vec2(mix(.05, .92, u.x), 1. - mix(.03, .96, u.y))).rgb, vec3(2.2)); }
-vec2 words(vec3 p) { return texture(label, vec2(p.x / .92 * .5 + .5, .5 - p.y / 1.1 * .5)).rg; }
+vec3 photo(vec3 p) { vec2 u = vec2((p.x / .735 + 1.) * .5, (p.y + .40) / .98); return pow(textureLod(cat, vec2(mix(.05, .92, u.x), 1. - mix(.03, .96, u.y)), 0.).rgb, vec3(2.2)); }
+vec2 words(vec3 p) { return textureLod(label, vec2(p.x / .92 * .5 + .5, .5 - p.y / 1.1 * .5), 0.).rg; }
 
 // ---- Follow one ray, for one colour. ----
 
+// Where a ray can end up. Each ending is written once, to keep the program small.
+const int ROOM = 0, METAL = 1, DONE = 2, LOST = 3;
+
 vec3 trace(vec3 p, vec3 d, float hue) {
-  vec3 start = p;
-  vec2 bounds = crossing(p - vec3(0, .5, 0), d, vec3(.95, 1.65, .47));
-  if (bounds.x > bounds.y || bounds.y < 0.) return room(start, d, hue);
-  p += d * max(0., bounds.x);
+  vec3 start = p, c = vec3(0), left = vec3(1);
+  int end = ROOM;
   bool hit = false;
-  float t = 0.;
-  for (int i = 0; i < 80; i++) {
-    float s = min(outside(p), metal(p));
-    if (s < .0007) { hit = true; break; }
-    p += d * s; t += s;
-    if (t > 5.) break;
-  }
-  if (!hit) return room(start, d, hue);
-  if (metal(p) < outside(p)) return gold(p, d, facing(3, p), hue);
-
-  // Glass bends each colour by a slightly different amount. This is what splits white light.
-  float split = stage.w;
-  float glass = GLASS + (hue - .5) * split;
-  float perfume = mix(1.0, PERFUME, stage.z) + (hue - .5) * split * .4 * stage.z;
-
-  vec3 n = facing(0, p), c = vec3(0), left = vec3(1);
-  if (p.z > .38) {
-    float ink = words(p).r;
-    c += ink * vec3(1.3, 1.22, 1.1) * (.7 + .3 * max(0., dot(turn * n, normalize(vec3(-.4, .3, .9)))));
-    left *= 1. - ink;
-  }
-  float bounce = mirrorAmount(dot(n, -d), 1., glass);
-  c += left * bounce * stage.x * room(p, reflect(d, n), hue);
-  left *= 1. - bounce * stage.x;
-
-  // Before it is glass, it is just a shape.
-  vec3 w = turn * n;
-  vec3 plain = vec3(.86, .56, .42) * (.16 + .8 * max(0., dot(w, normalize(vec3(-.5, .7, .6)))) + .1 * max(0., w.x));
-  plain *= mix(1., .07, stage.x);   // darker once it shines, so the reflections stand out
-  if (stage.y < .001) return c + left * plain;
-  c += left * plain * (1. - stage.y);
-  left *= stage.y;
-
-  d = refract(d, n, 1. / glass);
-  p -= n * .004;
-  int now = 1;
-  for (int k = 0; k < 8; k++) {
-    // Walk to the next surface.
-    vec3 q = p;
-    int which = 0;
-    bool found = false;
-    for (int i = 0; i < 64; i++) {
-      float a = abs(outside(q)), b = abs(hollow(q)), s = min(a, b);
-      which = a < b ? 0 : 1;
-      if (now != 1) { float l = abs(surface(q)); if (l < s && hollow(q) < 0.) { s = l; which = 2; } }
-      if (s < .0007) { found = true; break; }
-      q += d * max(s, .0009);
-    }
-    float travelled = length(q - p);
-    if (now == 2) left *= exp(-travelled * TINT * stage.z);
-    if (now == 1) left *= exp(-travelled * vec3(.07, .03, .05));
-    if (!found) break;
-    vec3 g = facing(which, q);
-    if (which == 1 && g.z < -.9 && onPhoto(q)) {
-      if (d.z < 0. && now != 1) return c + left * photo(q) * 1.7;
-      if (d.z > 0. && now == 1) return c + left * mix(vec3(.8, .7, .56), vec3(.16, .06, .03), words(vec3(-q.x, q.y, q.z)).g);
-    }
-    if (which == 0 && metal(q) < .03) return c + left * vec3(.75, .45, .17) * .35;
-    int next = inside(q + d * .004);
-    if (next == now) { p = q + d * .004; continue; }
-    float from = now == 0 ? 1. : now == 1 ? glass : perfume, to = next == 0 ? 1. : next == 1 ? glass : perfume;
-    if (dot(g, d) > 0.) g = -g;
-    vec3 through = refract(d, g, from / to);
-    if (dot(through, through) < .01) { d = reflect(d, g); p = q + g * .004; continue; }   // trapped: it bounces back in
-    float some = mirrorAmount(dot(g, -d), from, to);
-    c += left * some * .7 * stage.x * lights(turn * reflect(d, g));
-    left *= 1. - some;
-    d = through;
-    p = q - g * .004;
-    now = next;
-    if (which == 0 && next == 0) {
-      // Out of the bottle. It may still hit the cap.
-      vec3 z = p;
-      for (int i = 0; i < 20; i++) { float m = metal(z); if (m < .002) return c + left * gold(z, d, facing(3, z), hue); z += d * m; if (m > 3.) break; }
-      return c + left * room(p, d, hue);
+  vec2 bounds = crossing(p - vec3(0, .5, 0), d, vec3(.95, 1.65, .47));
+  if (bounds.x < bounds.y && bounds.y > 0.) {
+    p += d * max(0., bounds.x);
+    float t = 0.;
+    for (int i = 0; i < 80; i++) {
+      float s = min(outside(p), metal(p));
+      if (s < .0007) { hit = true; break; }
+      p += d * s; t += s;
+      if (t > 5.) break;
     }
   }
-  return c + left * vec3(.32, .13, .05);
-}
 
-vec3 look(vec3 eye, vec3 d, float hue) {
-  mat3 back = transpose(turn);
-  vec3 shift = vec3(0, lift, 0);
-  vec3 c = trace(back * (eye - shift), back * d, hue);
-  // The floor is polished, so it shows the bottle again, upside down.
-  if (d.y < -.001) {
-    float t = (FLOOR - eye.y) / d.y;
-    vec3 q = eye + d * t, o = back * (eye - shift), e = back * d;
-    vec2 b = crossing(o - vec3(0, .5, 0), e, vec3(.95, 1.65, .47));
-    bool first = b.x > b.y || b.x > t;
-    if (first && t < 14.) {
-      vec3 r = vec3(d.x, -d.y, d.z), ro = back * (q - shift), rd = back * r;
-      vec2 m = crossing(ro - vec3(0, .5, 0), rd, vec3(.95, 1.65, .47));
-      if (m.x < m.y && m.y > 0.) {
-        float gloss = (.10 + .5 * pow(1. + d.y, 4.)) * exp(-max(0., m.x) * .55) * stage.x;
-        c = mix(c, trace(ro, rd, hue), gloss);
+  if (!hit) p = start;
+  else if (metal(p) < outside(p)) end = METAL;
+  else {
+    // Glass bends each colour by a slightly different amount. This is what splits white light.
+    float split = stage.w;
+    float glass = GLASS + (hue - .5) * split;
+    float perfume = mix(1.0, PERFUME, stage.z) + (hue - .5) * split * .4 * stage.z;
+
+    vec3 n = facing(0, p), w = turn * n;
+    if (p.z > .38) {
+      float ink = words(p).r;
+      c += ink * vec3(1.3, 1.22, 1.1) * (.7 + .3 * max(0., dot(w, normalize(vec3(-.4, .3, .9)))));
+      left *= 1. - ink;
+    }
+    float bounce = mirrorAmount(dot(n, -d), 1., glass);
+    c += left * bounce * stage.x * room(p, reflect(d, n), hue);
+    left *= 1. - bounce * stage.x;
+
+    // Before it is glass, it is just a shape.
+    vec3 plain = vec3(.86, .56, .42) * (.16 + .8 * max(0., dot(w, normalize(vec3(-.5, .7, .6)))) + .1 * max(0., w.x));
+    plain *= mix(1., .07, stage.x);   // darker once it shines, so the reflections stand out
+    c += left * plain * (1. - stage.y);
+    left *= stage.y;
+
+    d = refract(d, n, 1. / glass);
+    p -= n * .004;
+    int now = 1;
+    end = stage.y < .001 ? DONE : LOST;
+    for (int k = 0; k < 8; k++) {
+      if (end != LOST) break;
+      // Walk to the next surface.
+      vec3 q = p;
+      int which = 0;
+      bool found = false;
+      for (int i = 0; i < 64; i++) {
+        float a = abs(outside(q)), b = abs(hollow(q)), s = min(a, b);
+        which = a < b ? 0 : 1;
+        if (now != 1) { float l = abs(surface(q)); if (l < s && hollow(q) < 0.) { s = l; which = 2; } }
+        if (s < .0007) { found = true; break; }
+        q += d * max(s, .0009);
+      }
+      float travelled = length(q - p);
+      if (now == 2) left *= exp(-travelled * TINT * stage.z);
+      if (now == 1) left *= exp(-travelled * vec3(.07, .03, .05));
+      if (!found) break;
+      vec3 g = facing(which, q);
+      if (which == 1 && g.z < -.9 && onPhoto(q)) {
+        if (d.z < 0. && now != 1) { c += left * photo(q) * 1.7; end = DONE; break; }
+        if (d.z > 0. && now == 1) { c += left * mix(vec3(.8, .7, .56), vec3(.16, .06, .03), words(vec3(-q.x, q.y, q.z)).g); end = DONE; break; }
+      }
+      if (which == 0 && metal(q) < .03) { c += left * vec3(.75, .45, .17) * .35; end = DONE; break; }
+      int next = inside(q + d * .004);
+      if (next == now) { p = q + d * .004; continue; }
+      float from = now == 0 ? 1. : now == 1 ? glass : perfume, to = next == 0 ? 1. : next == 1 ? glass : perfume;
+      if (dot(g, d) > 0.) g = -g;
+      vec3 through = refract(d, g, from / to);
+      if (dot(through, through) < .01) { d = reflect(d, g); p = q + g * .004; continue; }   // trapped: it bounces back in
+      float some = mirrorAmount(dot(g, -d), from, to);
+      c += left * some * .7 * stage.x * lights(turn * reflect(d, g));
+      left *= 1. - some;
+      d = through;
+      p = q - g * .004;
+      now = next;
+      if (which == 0 && next == 0) {
+        // Out of the bottle. It may still hit the cap.
+        end = ROOM;
+        vec3 z = p;
+        for (int i = 0; i < 20; i++) {
+          float m = metal(z);
+          if (m < .002) { end = METAL; p = z; break; }
+          z += d * m;
+          if (m > 3.) break;
+        }
       }
     }
   }
-  return min(c, vec3(14));
+
+  if (end == DONE) return c;
+  if (end == LOST) return c + left * vec3(.32, .13, .05);
+  if (end == METAL) {
+    // Gold: a mirror that keeps more red than blue.
+    vec3 n = facing(3, p);
+    vec3 tint = mix(vec3(1., .66, .27), vec3(1), pow(1. - max(0., dot(n, -d)), 5.));
+    vec3 plain = vec3(.62, .36, .2) * (.25 + .75 * max(0., dot(turn * n, normalize(vec3(-.5, .7, .6)))));
+    c += left * mix(plain, .07 * tint, stage.x);
+    left *= tint * stage.x;
+    d = reflect(d, n);
+  }
+  return c + left * room(p, d, hue);
 }
 
 void main() {
-  up = normalize(transpose(turn) * vec3(slosh.x, 1, slosh.y));
+  mat3 back = transpose(turn);
+  up = normalize(back * vec3(slosh.x, 1, slosh.y));
   vec2 u = (gl_FragCoord.xy + jitter - view.yz * size) / min(size.x, size.y * .62) * view.x;
   vec3 eye = vec3(0, 1.55, 9.);
   vec3 ahead = normalize(vec3(0, .36, 0) - eye), side = normalize(cross(ahead, vec3(0, 1, 0))), top = cross(side, ahead);
   vec3 d = normalize(ahead + (u.x * side + u.y * top) * .33);
+  vec3 shift = vec3(0, lift, 0), from = back * (eye - shift), along = back * d;
 
-  // Three rays: a reddish one, a greenish one and a bluish one.
+  // The floor is polished, so it shows the bottle again, upside down.
+  float gloss = 0.;
+  vec3 mirrorFrom = from, mirrorAlong = along;
+  if (d.y < -.001) {
+    float t = (FLOOR - eye.y) / d.y;
+    vec2 b = crossing(from - vec3(0, .5, 0), along, vec3(.95, 1.65, .47));
+    if ((b.x > b.y || b.x > t) && t < 14.) {
+      mirrorFrom = back * (eye + d * t - shift);
+      mirrorAlong = back * vec3(d.x, -d.y, d.z);
+      vec2 m = crossing(mirrorFrom - vec3(0, .5, 0), mirrorAlong, vec3(.95, 1.65, .47));
+      if (m.x < m.y && m.y > 0.) gloss = (.10 + .5 * pow(1. + d.y, 4.)) * exp(-max(0., m.x) * .55) * stage.x;
+    }
+  }
+
+  // Three rays: a reddish one, a greenish one and a bluish one. Then the same three for the floor.
   vec3 sum = vec3(0), total = vec3(0);
-  for (int i = 0; i < 3; i++) {
-    float hue = (float(i) + phase) / 3.;
+  for (int i = 0; i < 6; i++) {
+    bool mirrored = i > 2;
+    if (mirrored && gloss < .002) break;
+    float hue = (float(mirrored ? i - 3 : i) + phase) / 3.;
     vec3 share = max(vec3(0), 1. - abs(hue - vec3(.1667, .5, .8333)) * 2.6);
-    sum += share * look(eye, d, hue);
-    total += share;
+    vec3 seen = min(trace(mirrored ? mirrorFrom : from, mirrored ? mirrorAlong : along, hue), vec3(14));
+    sum += share * seen * (mirrored ? gloss : 1. - gloss);
+    if (!mirrored) total += share;
   }
   colour = vec4(sum / total, 1);
 }`;
@@ -295,7 +312,7 @@ vec3 blurred(vec2 u, float level) {
 }
 void main() {
   vec2 u = gl_FragCoord.xy / screen;
-  vec3 c = texture(picture, u).rgb;
+  vec3 c = textureLod(picture, u, 0.).rgb;
   vec3 glow = max(vec3(0), blurred(u, 3.) - 1.1) * .10 + max(vec3(0), blurred(u, 4.5) - .9) * .10 + max(vec3(0), blurred(u, 6.) - .8) * .08;
   c += glow;
   c *= 1. - .22 * dot(u - .5, u - .5) * 2.;
