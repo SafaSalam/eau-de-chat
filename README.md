@@ -1,1 +1,48 @@
-# eau-de-chat
+# Eau de chat
+
+![A glass perfume bottle with gold perfume and a photo of a cat inside](images/preview.jpg)
+
+A perfume that doesn't exist, in a glass bottle drawn live in your browser. **[Try it here](https://safasalam.github.io/eau-de-chat/)**: move your cursor to tilt it, and drag to spin it. There's something on the back.
+
+This is day 3 of learning computer graphics from scratch, by philsafa. It's about why glass looks like glass.
+
+## How it works
+
+For every pixel, the code follows light backwards from your eye and asks where it came from.
+
+1. **Shape.** The bottle is a few lines of maths that say how far any point is from its surface. There is no 3D model file.
+2. **Shine.** Some light bounces off the glass, so you see the studio lights in it. Glass reflects about 4% when you look straight at it, and almost everything at a steep angle.
+3. **Bending.** The rest goes in, and changes direction every time it moves between air, glass and perfume. That is why the cat repeats in the thick edges.
+4. **Colour splitting.** Glass bends blue a little more than red, so each colour is followed separately. White light comes out with coloured edges.
+5. **Perfume.** It soaks up blue light first, so what gets through looks gold. The more perfume light crosses, the deeper the colour.
+
+When you stop moving, it keeps adding frames together, so the picture gets cleaner.
+
+## What's faked
+
+- The colour splitting is stronger than real glass. Slide it down to about a tenth of the way for something more realistic.
+- The gold light on the floor uses how much glass and perfume the light crosses, but not how it bends.
+- The perfume leans as one flat surface when it swings. Real liquid makes waves.
+
+## Run it
+
+There is nothing to install. Start any web server in this folder:
+
+```bash
+python3 -m http.server
+```
+
+Then open http://localhost:8000. To run the tests, you need Node 22:
+
+```bash
+node --test
+```
+
+## Where things are
+
+- `src/optics.js`: the rules for bending and bouncing light, in plain JavaScript, with tests
+- `src/shader.js`: the bottle, the studio and the light, run for every pixel on the graphics card
+- `src/renderer.js`: sets up the graphics card and adds frames together
+- `src/app.js`: tilting, spinning, swinging perfume and the buttons
+
+Built with help from AI. The font is [Bodoni Moda](https://github.com/indestructible-type/Bodoni), under the [Open Font License](fonts/LICENSE).
