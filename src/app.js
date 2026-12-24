@@ -27,7 +27,7 @@ let arriving = true; // spinning round to face you at the start
 let drag = null;
 
 const pointer = { x: 0, y: 0 };
-const bottle = { yaw: -2.6, pitch: 0.05, spin: 0, home: 0.36, tiltX: 0, tiltY: 0 };
+const bottle = { yaw: -2.6, pitch: -0.06, spin: 0, home: 0.36, tiltX: 0, tiltY: 0 };
 const lamp = [0, 0];
 const slosh = { x: 0, z: 0, vx: 0, vz: 0 };
 const stage = [1, 1, 1];
