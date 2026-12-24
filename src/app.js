@@ -1,4 +1,5 @@
 import { createRenderer, printLabel } from './renderer.js';
+import { showPictures } from './simple.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('stage');
@@ -215,13 +216,17 @@ function setStep(name) {
   $('about').textContent = STEPS[name].about;
 }
 
+// If the glass can't be drawn live, show ready-made pictures instead, and say why.
 function fail(error) {
+  if (document.body.classList.contains('failed')) return;
   console.error(error);
   document.body.classList.add('failed');
-  $('about').textContent =
+  $('about').textContent = "This is a simpler version, because your browser couldn't draw the glass live.";
+  $('reason').textContent =
     error.message === 'WebGL2 is off'
-      ? "The bottle didn't load, because this browser isn't using the graphics card. Turn on graphics acceleration (or hardware acceleration) in the browser's settings and restart it, or try another browser."
-      : `The bottle didn't load. Try another browser or device. The reason: ${error.message}`;
+      ? "To see the full one, turn on graphics acceleration (or hardware acceleration) in your browser's settings, then restart it."
+      : `Reason: ${error.message}`;
+  showPictures();
 }
 
 async function start() {
