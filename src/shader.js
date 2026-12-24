@@ -162,7 +162,8 @@ vec3 trace(vec3 p, vec3 d, float hue) {
 
   // Glass bends each colour by a slightly different amount. This is what splits white light.
   float split = stage.w;
-  float glass = GLASS + (hue - .5) * split, perfume = mix(1.0, PERFUME, stage.z) + (hue - .5) * split * .4 * stage.z;
+  float glass = GLASS + (hue - .5) * split;
+  float perfume = mix(1.0, PERFUME, stage.z) + (hue - .5) * split * .4 * stage.z;
 
   vec3 n = facing(0, p), c = vec3(0), left = vec3(1);
   if (p.z > .38) {
@@ -177,6 +178,7 @@ vec3 trace(vec3 p, vec3 d, float hue) {
   // Before it is glass, it is just a shape.
   vec3 w = turn * n;
   vec3 plain = vec3(.86, .56, .42) * (.16 + .8 * max(0., dot(w, normalize(vec3(-.5, .7, .6)))) + .1 * max(0., w.x));
+  plain *= mix(1., .07, stage.x);   // darker once it shines, so the reflections stand out
   if (stage.y < .001) return c + left * plain;
   c += left * plain * (1. - stage.y);
   left *= stage.y;
