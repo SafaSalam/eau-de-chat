@@ -14,7 +14,10 @@ const STEPS = {
 
 let renderer;
 let step = 'perfume';
-let quality = 1; // drops on slower devices while things move
+let quality = 0.35; // starts low, then goes up or down to suit the device
+let limit = 1; // the highest quality this device has managed
+let resets = 0;
+let pictures;
 let sharp = false; // full quality while things are still
 let frames = 0;
 let times = [];
@@ -38,7 +41,7 @@ const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
 function fit() {
   const { clientWidth: w, clientHeight: h } = canvas;
-  const wanted = Math.min(devicePixelRatio || 1, 2) * (sharp ? Math.min(1, Math.max(0.6, quality * 1.5)) : quality);
+  const wanted = Math.min(devicePixelRatio || 1, 2) * (sharp ? Math.min(1, quality * 2.5) : quality);
   const scale = Math.min(wanted, Math.sqrt(2.6e6 / (w * h)));
   renderer.resize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
 }
@@ -90,6 +93,7 @@ function move(now, time) {
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!renderer) return;
   const gap = now - previous;
   previous = now;
   move(now, Math.min(0.05, gap / 1000));
@@ -122,14 +126,19 @@ function frame(now) {
   renderer.draw(picture, moved);
 }
 
-// If this device is slow, draw fewer pixels while the bottle moves.
+// Draw as many pixels as this device can manage while the bottle moves.
 function keepUp(gap) {
   times.push(gap);
   const total = times.reduce((a, b) => a + b, 0);
   if (times.length < 20 && !(times.length >= 5 && total > 1500)) return;
   const typical = times.sort((a, b) => a - b)[Math.floor(times.length / 2)];
   times = [];
-  if (typical > 25 && quality > 0.25) quality = Math.max(0.25, quality * clamp(Math.sqrt(18 / typical), 0.5, 0.9));
+  if (typical > 25) {
+    quality = Math.max(0.2, quality * clamp(Math.sqrt(18 / typical), 0.5, 0.9));
+    limit = quality; // don't climb back up and stutter again
+  } else if (quality < limit) {
+    quality = Math.min(limit, quality * 1.3);
+  }
 }
 
 function aim(event) {
@@ -182,7 +191,23 @@ function listen() {
   });
   $('split').addEventListener('input', () => (split = Number($('split').value)));
   document.querySelector('.steps').addEventListener('change', (event) => setStep(event.target.value));
-  canvas.addEventListener('webglcontextlost', () => fail(new Error('The graphics card stopped')));
+  // If the graphics card resets, start again with less work. Give up after three goes.
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    renderer = null;
+    resets++;
+    quality = limit = Math.max(0.2, quality * 0.5);
+    if (resets > 2) fail(new Error('The graphics card kept stopping'));
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (resets > 2) return;
+    try {
+      renderer = createRenderer(canvas, pictures);
+      before = '';
+    } catch (error) {
+      fail(error);
+    }
+  });
 }
 
 function setStep(name) {
@@ -193,14 +218,20 @@ function setStep(name) {
 function fail(error) {
   console.error(error);
   document.body.classList.add('failed');
-  $('about').textContent = "The bottle didn't load. It needs WebGL2, so try an up-to-date browser, or refresh the page.";
+  $('about').textContent =
+    error.message === 'WebGL2 is off'
+      ? "The bottle didn't load, because this browser isn't using the graphics card. Turn on graphics acceleration (or hardware acceleration) in the browser's settings and restart it, or try another browser."
+      : `The bottle didn't load. Try another browser or device. The reason: ${error.message}`;
 }
 
 async function start() {
   const cat = new Image();
   cat.src = 'images/cat.jpg';
   const [label] = await Promise.all([printLabel(), cat.decode()]);
-  renderer = createRenderer(canvas, { cat, label });
+  pictures = { cat, label };
+  // Let the page appear first. Getting the glass ready can take a few seconds.
+  await new Promise((done) => setTimeout(done, 50));
+  renderer = createRenderer(canvas, pictures);
   setStep(document.querySelector('[name="step"]:checked').value);
   split = Number($('split').value);
   listen();
