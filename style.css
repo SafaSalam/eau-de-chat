@@ -1,0 +1,31 @@
+@font-face { font-family: Bodoni; src: url(fonts/bodoni.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Bodoni; font-style: italic; src: url(fonts/bodoni-italic.woff2) format("woff2"); font-display: swap; }
+:root { --ink: #2b0d04; --cream: #fff3e2; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100svh; overflow: hidden; background: #d58d58; color: var(--ink); font: 500 1.0625rem/1.45 "Avenir Next", Avenir, "Segoe UI", "Noto Sans", sans-serif; }
+h1 { margin: 0; font: 400 clamp(2.4rem, 6vw, 5rem)/1 Bodoni, Didot, serif; letter-spacing: -0.01em; }
+p { margin: 0; }
+a { color: inherit; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#stage:active { cursor: grabbing; }
+header { position: fixed; inset: 0 0 auto; padding: 1.4rem 1.5rem; pointer-events: none; }
+#hint { margin-top: 0.4rem; max-width: 22rem; }
+.controls { position: fixed; inset: auto 0 0; display: grid; gap: 0.6rem; width: min(29rem, 100%); padding: 1rem 1.5rem 1.2rem; }
+#about { min-height: 2.9em; text-wrap: pretty; }
+.slider { display: flex; align-items: center; gap: 0.9rem; white-space: nowrap; font-weight: 600; }
+.slider input { width: 100%; height: 2rem; margin: 0; accent-color: var(--ink); }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; border: 1.5px solid var(--ink); border-radius: 0.5rem; overflow: hidden; }
+.steps label { position: relative; padding: 0.6rem 0.2rem; font-weight: 600; text-align: center; cursor: pointer; }
+.steps input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.steps label:has(:checked) { background: var(--ink); color: var(--cream); }
+.small { font-size: 0.95rem; }
+:is(a, .slider input):focus-visible, .steps:has(:focus-visible) { outline: 3px solid var(--cream); outline-offset: 3px; }
+#stage:focus-visible { outline: 3px solid var(--cream); outline-offset: -4px; }
+.failed :is(#stage, #hint, .steps, .slider) { display: none; }
+@media (max-width: 56rem) {
+  .controls { width: 100%; color: var(--cream); background: linear-gradient(#5a1c0800, #5a1c08d9 28%); padding-top: 2.4rem; }
+  .steps { border-color: var(--cream); }
+  .steps label:has(:checked) { background: var(--cream); color: var(--ink); }
+  .slider input { accent-color: var(--cream); }
+}
