@@ -51,3 +51,15 @@ node --test
 - `src/app.js`: tilting, spinning, swinging perfume and the buttons
 
 Built with help from AI. The font is [Bodoni Moda](https://github.com/indestructible-type/Bodoni), under the [Open Font License](fonts/LICENSE).
+
+## The series
+
+Learning computer graphics from scratch, by philsafa.
+
+| Day | Project |
+| --- | --- |
+| 1 | [Tiny graphics engine](https://github.com/SafaSalam/tiny-graphics-engine): a photo rebuilt from straight lines |
+| 2 | [A cat behind a black hole](https://github.com/SafaSalam/black-hole): light bent live in the browser |
+| 3 | [This cat is one flat photo](https://github.com/SafaSalam/cat-3d): a 3D engine in plain JavaScript |
+| 3 | [Eau de chat](https://github.com/SafaSalam/eau-de-chat): why glass looks like glass |
+| 4 | [Tree from code](https://github.com/SafaSalam/tree-from-code): a tree grown to match a photo |
