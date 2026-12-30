@@ -1,5 +1,9 @@
 # Eau de chat
 
+[![Live demo](https://img.shields.io/badge/Live%20demo-2EA44F)](https://safasalam.github.io/eau-de-chat/)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![WebGL](https://img.shields.io/badge/WebGL-990000?logo=webgl&logoColor=white)
+
 ![A glass perfume bottle with gold perfume and a photo of a cat inside](images/preview.jpg)
 
 A perfume that doesn't exist, in a glass bottle drawn live in your browser. **[Try it here](https://safasalam.github.io/eau-de-chat/)**: move your cursor to tilt it, and drag to spin it. There's something on the back.
